@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="nl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Partshi">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0f3d3a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>:root{padding-top:env(safe-area-inset-top)}</style>
+<title>Partshi Original Rules</title>
+<meta name="claude:search" content="Parchís bordspel voor 2 tot 4 spelers op één telefoon met eigen huisregels. Spelers gooien de dobbelsteen, verplaatsen pionnen over het kruisvormige bord en geven de telefoon door. Lijkt op ludo of parchisi.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@500;800&display=swap">
+<style>
+/* layout: twee spelers boven, bord, twee onder, dobbelsteen en zetten eronder */
+:root{color-scheme:dark;--felt:#0f3d3a;--panel:#16524d;--ink:#fdf6e3;--dim:#a9c9c2;--gold:#f2c14e;
+ --ROOD:#e5383b;--GROEN:#2e9e4f;--GEEL:#f5bd02;--BLAUW:#2673d9}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(circle at 50% 20%,#176059,var(--felt) 70%) var(--felt);color:var(--ink);font:500 15px Nunito,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding-block:10px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+h1{font:700 28px Fredoka,sans-serif;text-align:center;margin:8px 0;color:var(--gold);letter-spacing:.04em}
+h1 small{display:block;font-size:13px;color:var(--dim);letter-spacing:.25em}
+button{font:700 15px Fredoka,sans-serif;border:0;border-radius:12px;padding:12px 14px;background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
+button.big{background:var(--gold);color:#2b1d00;width:100%;font-size:18px}
+#roomcode{font:700 46px Fredoka,sans-serif;text-align:center;letter-spacing:.2em;user-select:all}
+#net{text-align:center;font-weight:800}
+#rep{text-align:center;font-weight:800;background:#8b0f14;border-radius:12px;padding:10px;margin:6px 0}
+.pawn.mark circle.ring{stroke:#111;stroke-width:7}
+.row{flex-wrap:wrap}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.row input{flex:1;min-width:0;font:800 15px Nunito;border-radius:10px;border:0;padding:11px;background:#fdf6e3;color:#20302e}
+.tog{width:92px;background:var(--c);color:#fff}
+.tog[aria-pressed=false]{opacity:.35}
+.av{font-size:22px;width:48px;padding:8px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.pl{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--panel);border:3px solid transparent;min-width:0}
+.pl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl i{font:normal 22px sans-serif;background:var(--c);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;flex:none}
+.pl span{font-size:12px;color:var(--dim)}
+.pl div{min-width:0}
+.pl.on{border-color:var(--gold);box-shadow:0 0 14px var(--gold)}
+.pl.off{visibility:hidden}
+svg{width:100%;display:block;touch-action:manipulation}
+.pawn{transition:transform .13s linear;cursor:pointer}
+.pawn.hit{transition:transform .7s cubic-bezier(.3,-.6,.5,1.4)}
+.pawn.hit circle{animation:boom .35s 2}
+@keyframes boom{50%{fill:#fff}}
+#msg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#table{position:relative}
+#die b{grid-area:1/1/4/4;place-self:center;color:var(--pip);font:700 5.5vw Fredoka,sans-serif}
+@media(min-width:520px){#die b{font-size:28px}}
+#die{--pip:#fff;position:absolute;left:42.5%;top:42.5%;width:15%;height:15%;padding:1.5%;background:var(--c);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);flex:none;box-shadow:0 0 0 3px #fff,0 4px 8px #0008;border-radius:22%}
+#die span{width:80%;aspect-ratio:1;border-radius:50%;place-self:center}
+#die span.d{background:var(--pip)}
+#die.roll{animation:tumble .15s linear infinite}
+#die:disabled:not(.roll){cursor:default}
+@keyframes tumble{to{transform:rotate(360deg)}}
+#win{position:fixed;inset:0;background:#000c;display:grid;place-content:center;text-align:center;padding:24px;z-index:5}
+#win h2{font:700 34px Fredoka;margin:8px}
+.conf{position:fixed;top:-20px;width:9px;height:15px;z-index:6;animation:fall 2.6s linear infinite}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<main>
+ <section id="setup">
+  <h1>PARTSHI<small>ORIGINAL RULES</small></h1>
+  <p>Kies 2 tot 4 spelers. Tik op het dier om een andere avatar te kiezen.</p>
+  <div id="who"></div>
+  <button class="big" id="start">Start nieuw spel</button>
+  <p><button class="big" id="resume" hidden>Spel hervatten</button></p>
+  <div id="online" hidden>
+   <h2>Online spelen</h2>
+   <p>Testversie via een openbare server. Gebruik geen achternamen.</p>
+   <div class="row"><button class="av" id="oface" aria-label="Avatar">🦁</button><input id="oname" maxlength="14" placeholder="Jouw naam"></div>
+   <button class="big" id="make">Maak privékamer</button>
+   <div class="row"><input id="code" maxlength="6" placeholder="Kamercode" autocapitalize="characters"><button id="join">Doe mee</button></div>
+   <p><button class="big" id="back" hidden>Terug naar online spel</button></p>
+  </div>
+ </section>
+ <section id="lobby" hidden>
+  <h1>Privékamer<small>STUUR DEZE CODE AAN VRIENDEN</small></h1>
+  <p id="roomcode"></p><div id="seats"></div>
+  <p id="wait">Wachten tot de maker het spel start…</p>
+  <button class="big" id="go"></button><p><button id="quit">Terug</button></p>
+ </section>
+ <p id="net" aria-live="polite" hidden></p>
+ <section id="game" hidden>
+  <div class="pair" id="top"></div>
+  <div id="table"><svg id="board" viewBox="0 0 1000 1000" role="img" aria-label="Parchís speelbord"></svg><button id="die" aria-label="Gooi de dobbelsteen"></button></div>
+  <p id="rep" aria-live="polite" hidden></p>
+  <div class="pair" id="bottom"></div>
+  <p id="msg" aria-live="polite"></p>
+  <div class="row"><button id="snd"></button><button id="pick">🎵 Eigen muziek</button><button id="music" hidden></button><input type="file" id="file" accept="audio/*,.mp3" hidden><button id="menu">Naar startscherm</button></div>
+ </section>
+ <div id="win" hidden></div>
+ <div id="alarm" role="alertdialog" hidden><h2>ALLES NAAR HUIS!!!</h2><p id="why"></p><button class="big" id="again2">🐢 Bekijk in slow motion</button><p></p><button class="big" id="ok">Verder</button></div>
+</main>
+<script>
+// Spelregels van PARTSHI. Zelfde regels en zelfde volgorde als engine/Engine.kt
+const BASE = -1;
+const BOARD = { track: 68, last: 63, home: 7, start: { ROOD: 38, GROEN: 55, GEEL: 4, BLAUW: 21 },
+  safe: [5,12,17,22,29,34,39,46,51,56,63,68].map(n => n - 1) };
+BOARD.goal = BOARD.last + BOARD.home + 1;
+const square = (c, p) => (BOARD.start[c] + p) % BOARD.track;
+
+function newGame(players) {
+  const pawns = {};
+  players.forEach(c => pawns[c] = [0,1,2,3].map(() => ({ p: BASE, at: 0 })));
+  return { players, pawns, turn: 0, die: null, bonuses: [], again: false, entered: [], winner: null, clock: 0, penalty: null };
+}
+const current = s => s.players[s.turn];
+const mustRoll = s => !s.winner && s.die === null && s.bonuses.length === 0;
+
+function occupants(s, c, progress) {
+  const out = [];
+  for (const o of s.players) s.pawns[o].forEach((pw, i) => {
+    const q = pw.p;
+    if (q === BASE || q === BOARD.goal) return;
+    const same = (progress > BOARD.last || q > BOARD.last) ? o === c && q === progress
+      : square(o, q) === square(c, progress);
+    if (same) out.push({ c: o, i });
+  });
+  return out;
+}
+function canAdvance(s, i, steps) {
+  const c = current(s), from = s.pawns[c][i].p;
+  if (from === BASE || from === BOARD.goal) return false;
+  const to = from + steps;
+  if (to > BOARD.goal) return false;
+  for (let p = from + 1; p <= to; p++)
+    if (p !== BOARD.goal && occupants(s, c, p).length >= 2) return false;
+  return true;
+}
+function legalMoves(s) {
+  if (s.winner) return [];
+  const c = current(s), mine = s.pawns[c], die = s.die;
+  const adv = (steps, list) => list.filter(i => canAdvance(s, i, steps)).map(i => ({ t: 'go', p: i, s: steps }));
+  const all = [0,1,2,3];
+  if (die === null) return s.bonuses.length ? adv(s.bonuses[0], all) : [];
+  const inBase = all.filter(i => mine[i].p === BASE);
+  if (die === 5 && !s.entered.includes(c)) return [{ t: 'two', a: inBase[0], b: inBase[1] }];
+  if (die === 6) {
+    const blocked = all.filter(i => { const p = mine[i].p;
+      return p !== BASE && p < BOARD.goal && mine.filter(x => x.p === p).length === 2; });
+    return adv(7, blocked.length ? blocked : all);
+  }
+  const moves = adv(die, all);
+  if (die === 5 && inBase.length && mine.filter(x => x.p === 0).length < 2) moves.unshift({ t: 'in', p: inBase[0] });
+  return moves;
+}
+function place(s, c, i, p) {
+  const list = s.pawns[c].slice();
+  list[i] = { p, at: s.clock + 1 };
+  return { ...s, pawns: { ...s.pawns, [c]: list }, clock: s.clock + 1 };
+}
+function capture(s, v) {
+  const n = place(s, v.c, v.i, BASE);
+  return { ...n, bonuses: [...n.bonuses, 20] };
+}
+function enter(s, i) {
+  const c = current(s);
+  let victim = null;
+  const there = occupants(s, c, 0);
+  // alleen bij een vol startvak gaat een tegenstander terug
+  for (const v of there) if (there.length === 2 && v.c !== c && (!victim || s.pawns[v.c][v.i].at > s.pawns[victim.c][victim.i].at)) victim = v;
+  return place(victim ? capture(s, victim) : s, c, i, 0);
+}
+function advance(s, i, steps) {
+  const c = current(s), to = s.pawns[c][i].p + steps;
+  if (to === BOARD.goal) { const n = place(s, c, i, to); return { ...n, bonuses: [...n.bonuses, 10] }; }
+  let n = s;
+  if (to <= BOARD.last && !BOARD.safe.includes(square(c, to))) {
+    const v = occupants(s, c, to).find(x => x.c !== c);
+    if (v) n = capture(n, v);
+  }
+  return place(n, c, i, to);
+}
+function settle(s) {
+  let n = s;
+  while (n.bonuses.length && !legalMoves(n).length) n = { ...n, bonuses: n.bonuses.slice(1) };
+  if (n.bonuses.length) return n;
+  return { ...n, turn: n.again ? n.turn : (n.turn + 1) % n.players.length, again: false };
+}
+function roll(s, die) {
+  if (!mustRoll(s) || die < 1 || die > 6) throw new Error('nu niet gooien');
+  const r = { ...s, die, again: die === 6, penalty: null };
+  return legalMoves(r).length ? r : settle({ ...r, die: null });
+}
+function apply(s, m) {
+  if (!legalMoves(s).some(x => JSON.stringify(x) === JSON.stringify(m))) throw new Error('ongeldige zet');
+  const c = current(s);
+  // binnenkomen wordt nooit bestraft; binnenkomen dat terugstuurt gaat voor elke andere slag
+  const all = legalMoves(s);
+  const missed = m.t === 'go' && (all.some(x => x.t !== 'go' && captures(s, x)) || (!captures(s, m) && all.some(x => captures(s, x))));
+  let n = s.die !== null ? { ...s, die: null, penalty: null } : { ...s, bonuses: s.bonuses.slice(1), penalty: null };
+  if (m.t === 'two') n = { ...enter(enter(n, m.a), m.b), entered: [...n.entered, c] };
+  else if (m.t === 'in') n = enter(n, m.p);
+  else n = advance(n, m.p, m.s);
+  if (n.pawns[c].every(x => x.p === BOARD.goal)) return { ...n, winner: c, die: null, bonuses: [], again: false };
+  return missed ? punish(n) : settle(n);
+}
+function captures(s, m) {
+  const c = current(s), opp = list => list.some(x => x.c !== c);
+  if (m.t === 'two') return opp(occupants(s, c, 0));
+  if (m.t === 'in') { const t = occupants(s, c, 0); return t.length === 2 && opp(t); }
+  const to = s.pawns[c][m.p].p + m.s;
+  return to <= BOARD.last && !BOARD.safe.includes(square(c, to)) && opp(occupants(s, c, to));
+}
+// ALLES NAAR HUIS: eigen pionnen op de ronde route terug, beurt voorbij
+function punish(s) {
+  const c = current(s);
+  let n = s;
+  s.pawns[c].forEach((w, i) => { if (w.p >= 0 && w.p <= BOARD.last) n = place(n, c, i, BASE); });
+  return { ...n, bonuses: [], again: false, die: null, penalty: c, turn: (n.turn + 1) % n.players.length };
+}
+if (typeof module !== 'undefined') module.exports = { BOARD, BASE, newGame, roll, legalMoves, apply, mustRoll, current, square };
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {ROOD:'Rood',GROEN:'Groen',GEEL:'Geel',BLAUW:'Blauw'};
+const ORDER = ['GEEL','BLAUW','ROOD','GROEN'];          // ook de volgorde rond het bord
+const FACES = ['🦁','🐯','🦊','🐼','🐸','🐵','🦉','🐙'];
+const KEY = 'partshi-spel';
+const cfg = {ROOD:{on:true,name:'',face:0},GROEN:{on:false,name:'',face:1},GEEL:{on:true,name:'',face:2},BLAUW:{on:false,name:'',face:3}};
+let S = null, info = {}, busy = false, shown = 1, message = '', gen = 0, view = null, fault = null;
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const save = () => { if (room) return; try { localStorage.setItem(KEY, JSON.stringify({S, info, shown, message})); } catch {} };
+const esc = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+
+// geluid
+let ac, muted = false, song = null;
+const musicLabel = () => $('music').textContent = song.paused ? '▶ Muziek aan' : '⏸ Muziek uit';
+$('pick').onclick = () => $('file').click();
+$('file').onchange = () => {
+  const f = $('file').files[0]; if (!f) return;
+  if (song) { song.pause(); URL.revokeObjectURL(song.src); }
+  song = new Audio(URL.createObjectURL(f)); song.loop = true; song.volume = .35; song.muted = muted;
+  song.onplay = song.onpause = musicLabel; $('music').hidden = false; musicLabel();
+  song.onerror = () => { $('music').hidden = true; $('pick').textContent = '🎵 Bestand werkt niet, kies opnieuw'; };
+  $('pick').textContent = '🎵 Ander nummer';
+  song.play().catch(musicLabel);
+};
+$('music').onclick = () => song.paused ? song.play().catch(musicLabel) : song.pause();
+try { muted = localStorage.getItem('partshi-stil') === '1'; } catch {}
+const sndLabel = () => $('snd').textContent = muted ? '🔇 Geluid uit' : '🔊 Geluid aan';
+$('snd').onclick = () => { muted = !muted; if (song) song.muted = muted; try { localStorage.setItem('partshi-stil', muted ? '1' : '0'); } catch {} sndLabel(); };
+sndLabel();
+function tone(f, at = 0, len = .08, type = 'triangle') {
+  if (muted) return;
+  try {
+    ac ||= new AudioContext(); ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+$('ok').onclick = () => $('alarm').hidden = true;
+const sndRoll = () => [0,1,2,3,4].forEach(i => tone(180 + Math.random()*300, i*.07, .05, 'square'));
+const sndHit = () => { tone(400,0,.15,'sawtooth'); tone(150,.12,.3,'sawtooth'); };
+const sndWin = () => [523,659,784,1047,784,1047].forEach((f,i) => tone(f, i*.16, .25));
+
+// startscherm
+function setup() {
+  room = null; $('lobby').hidden = true; netText(''); $('back').hidden = !BROKER || !netLoad();
+  gen++; busy = false; view = null; fault = null; $('rep').hidden = true;
+  $('who').innerHTML = '';
+  ['ROOD','GROEN','GEEL','BLAUW'].forEach(c => {
+    const r = document.createElement('div'); r.className = 'row'; r.style.setProperty('--c', `var(--${c})`);
+    r.innerHTML = `<button class="tog" aria-pressed="${cfg[c].on}">${NAMES[c]}</button><button class="av" aria-label="Avatar ${NAMES[c]}">${FACES[cfg[c].face]}</button><input id="n${c}" maxlength="14" placeholder="Naam" value="${esc(cfg[c].name)}">`;
+    const [t, a, n] = r.children;
+    t.onclick = () => { cfg[c].on = !cfg[c].on; setup(); };
+    a.onclick = () => { cfg[c].face = (cfg[c].face + 1) % FACES.length; a.textContent = FACES[cfg[c].face]; };
+    n.oninput = () => cfg[c].name = n.value;
+    $('who').append(r);
+  });
+  $('start').disabled = ORDER.filter(c => cfg[c].on).length < 2;
+  $('start').textContent = $('start').disabled ? 'Kies minstens 2 spelers' : 'Start nieuw spel';
+  const old = load(); $('resume').hidden = !(old && old.S && !old.S.winner);
+  $('setup').hidden = false; $('game').hidden = true; $('win').hidden = true; $('alarm').hidden = true;
+  document.querySelectorAll('.conf').forEach(e => e.remove());
+}
+$('start').onclick = () => {
+  const players = ORDER.filter(c => cfg[c].on);
+  info = {}; players.forEach(c => info[c] = { name: cfg[c].name.trim() || NAMES[c], face: FACES[cfg[c].face] });
+  S = newGame(players); shown = 1; message = `${info[players[0]].name} begint. `; open();
+};
+$('resume').onclick = () => { const o = load(); ({S, info, shown, message} = o); open(); };
+$('menu').onclick = setup;
+
+// bordgeometrie: onderste arm, de rest is 90 graden gedraaid
+const P = 30, H = 40, W = 100, X0 = P + 8*H, BOT = P + 16*H + 3*W;
+const ARM = ['GEEL','BLAUW','ROOD','GROEN'];
+const rot = (x, y, a) => { for (let i = 0; i < a; i++) [x, y] = [y, 1000 - x]; return [x, y]; };
+const cellPos = (col, k) => [X0 + col*W + W/2, BOT - k*H - H/2];
+function trackCell(sq) {                       // sq 0..67
+  const n = sq + 1;
+  for (let a = 0; a < 4; a++) {
+    const end = a ? 17*a : 68, d = (n - 17*a + 68) % 68;
+    if (n === end) return { a, col: 1, k: 0 };
+    if (d >= 1 && d <= 8) return { a, col: 2, k: d - 1 };
+    if (d >= 60) return { a, col: 0, k: 67 - d };
+  }
+}
+function drawBoard() {
+  let h = `<rect width="1000" height="1000" rx="28" fill="#111"/>`;
+  for (let i = 0; i < 24; i++) { const p = 40 + i*40;
+    for (const [x,y] of [[p,15],[p,985],[15,p],[985,p]]) h += `<path d="M${x} ${y-8}l8 8-8 8-8-8z" fill="#c9a227"/>`; }
+  h += `<rect x="30" y="30" width="940" height="940" fill="#fbf4df"/>`;
+  const corner = [[BOT-8*H,BOT-8*H],[BOT-8*H,P],[P,P],[P,BOT-8*H]];
+  corner.forEach(([x,y], a) => { const c = `var(--${ARM[a]})`;
+    h += `<rect x="${x}" y="${y}" width="320" height="320" fill="${c}"/><circle cx="${x+160}" cy="${y+160}" r="122" fill="#fbf4df" stroke="#111" stroke-width="4"/>`;
+    for (let i = 0; i < 4; i++) { const [px,py] = basePos(a,i); h += `<circle cx="${px}" cy="${py}" r="34" fill="${c}" opacity=".25"/>`; } });
+  const r = (x,y,w,ht,f,a) => { const [x1,y1] = rot(x,y,a), [x2,y2] = rot(x+w,y+ht,a);
+    return `<rect x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" fill="${f}" stroke="#333" stroke-width="2"/>`; };
+  for (let sq = 0; sq < 68; sq++) {
+    const {a,col,k} = trackCell(sq);
+    const startOf = ORDER.find(c => BOARD.start[c] === sq), safe = BOARD.safe.includes(sq);
+    h += r(X0+col*W, BOT-(k+1)*H, W, H, startOf ? `var(--${startOf})` : safe ? '#cfc8b4' : '#fffdf5', a);
+    const [cx,cy] = rot(...cellPos(col,k), a);
+    if (safe) h += `<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="#222" stroke-width="3"/>`;
+    const [nx,ny] = rot(X0+col*W + (col === 0 ? 18 : col === 2 ? W-18 : 18), BOT-k*H-H/2, a);
+    h += `<text x="${nx}" y="${ny+6}" font-size="17" font-weight="800" text-anchor="middle" fill="#222">${sq+1}</text>`;
+  }
+  for (let a = 0; a < 4; a++) for (let k = 1; k < 8; k++) h += r(X0+W, BOT-(k+1)*H, W, H, `var(--${ARM[a]})`, a);
+  ARM.forEach((c, a) => { const pts = [[350,650],[650,650],[500,500]].map(p => rot(...p,a).join(',')).join(' ');
+    h += `<polygon points="${pts}" fill="var(--${c})" stroke="#111" stroke-width="4"/>`; });
+  $('board').innerHTML = h;
+}
+function basePos(a, i) { const c = [[810,810],[810,190],[190,190],[190,810]][a]; return [c[0] + (i%2?55:-55), c[1] + (i>1?55:-55)]; }
+function pos(c, p, i) {                        // [x, y, stapelrichting]
+  const a = ARM.indexOf(c);
+  if (p === BASE) return [...basePos(a,i), null];
+  if (p === BOARD.goal) return [...rot(455 + i*30, 615, a), null];
+  if (p > BOARD.last) return [...rot(...cellPos(1, p-BOARD.last), a), a%2];
+  const t = trackCell(square(c, p)); return [...rot(...cellPos(t.col, t.k), t.a), t.a%2];
+}
+const pawns = {};
+const pawnsFor = (m, s = S, c = current(s)) => m.t === 'go' ? [m.p] : [0,1,2,3].filter(i => s.pawns[c][i].p === BASE);
+function makePawns() {
+  for (const k in pawns) delete pawns[k];
+  S.players.forEach(c => [0,1,2,3].forEach(i => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g'); g.classList.add('pawn');
+    g.innerHTML = `<circle r="34" fill="transparent"/><circle class="ring" r="21" fill="var(--${c})" stroke="#fff" stroke-width="4"/>`;
+    $('board').append(g); pawns[c+i] = g;
+  }));
+}
+function put(c, i, p) {                        // zet pion neer, twee op een vak naast elkaar
+  let [x, y, side] = pos(c, p, i);
+  if (side !== null) {
+    const here = [];
+    S.players.forEach(o => (view || S).pawns[o].forEach((w, j) => { if (w.p === BASE || w.p === BOARD.goal) return; const q = pos(o, w.p, j); if (q[0] === x && q[1] === y) here.push(o+j); }));
+    if (here.length === 2) { const d = here.indexOf(c+i) === 0 ? -23 : 23; side ? y += d : x += d; }
+  }
+  pawns[c+i].style.transform = `translate(${x}px,${y}px)`;
+}
+$('board').onclick = e => {
+  if (busy || !S || !mine()) return;
+  const r = $('board').getBoundingClientRect(), x = (e.clientX - r.left) * 1000 / r.width, y = (e.clientY - r.top) * 1000 / r.height;
+  const c = current(S);
+  const near = S.pawns[c].map((w, i) => { const m = pawns[c+i].style.transform.match(/-?[\d.]+/g); return { i, d: Math.hypot(x - m[0], y - m[1]) }; }).sort((a, b) => a.d - b.d)[0];
+  if (near.d > 55) return;
+  const move = legalMoves(S).find(m => pawnsFor(m).includes(near.i));
+  if (move) play(move);
+};
+const mine = () => !room || room.color === current(S) && !room.pending;
+const layout = () => S.players.forEach(c => (view || S).pawns[c].forEach((w,i) => put(c,i,w.p)));
+
+function die(n) {
+  const on = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n];
+  $('die').innerHTML = [...Array(9)].map((_,i) => `<span class="${on.includes(i)?'d':''}"></span>`).join('');
+}
+const where = (c, p) => p === BASE ? 'start' : p === BOARD.goal ? 'midden' : p > BOARD.last ? `eindrij ${p-BOARD.last}` : `${square(c,p)+1}`;
+function render() {
+  const c = current(S);
+  [['top',['ROOD','BLAUW']],['bottom',['GROEN','GEEL']]].forEach(([id, list]) => $(id).innerHTML = list.map(k => {
+    if (!S.players.includes(k)) return '<div class="pl off"></div>';
+    const done = S.pawns[k].filter(p => p.p === BOARD.goal).length;
+    return `<div class="pl ${k===c?'on':''}" style="--c:var(--${k})"><i>${info[k].face}</i><div><b>${esc(info[k].name)}</b><span>${k===c?'Aan de beurt · ':''}${done}/4 binnen</span></div></div>`;
+  }).join(''));
+  die(shown);
+  if (!busy && S.die === null && S.bonuses.length) $('die').innerHTML = `<b>+${S.bonuses[0]}</b>`;
+  $('die').style.setProperty('--c', `var(--${c})`);
+  $('die').style.setProperty('--pip', c === 'GEEL' ? '#1b2b29' : '#fff');
+  $('die').disabled = busy || !mustRoll(S) || !mine();
+  $('msg').textContent = message;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const nm = c => info[c].name;
+function after(prev, c) {                     // tekst na een worp of zet
+  if (S.winner) return `${nm(S.winner)} wint!`;
+  if (S.bonuses.length) return `${nm(c)} krijgt ${S.bonuses[0]} stappen. Kies een pion.`;
+  if (S.die !== null) return `${nm(c)} gooide ${S.die}${S.die===6?' (7 stappen)':''}. Kies een zet.`;
+  if (current(S) === c) return `${nm(c)} mag opnieuw gooien.`;
+  return `Geef de telefoon aan ${nm(current(S))}.`;
+}
+$('die').onclick = async () => {
+  if (busy || !mustRoll(S) || !mine()) return;
+  const g = gen, c = current(S), n = 1 + Math.floor(Math.random()*6);
+  busy = true; message = `${nm(c)} gooit…`; render(); sndRoll();
+  $('die').classList.add('roll');
+  for (let i = 0; i < 6; i++) { die(1 + Math.floor(Math.random()*6)); await wait(80); }
+  $('die').classList.remove('roll');
+  if (g !== gen) return;
+  const prev = S, next = roll(S, n); shown = n; die(n);
+  if (room) { S = next; push({ k: 'roll', n }); S = prev; }
+  if (next.die === null && current(next) !== c) { await wait(1100); if (g !== gen) return; }
+  S = next; busy = false;
+  message = S.die === null ? `${nm(c)} gooide ${n}. Geen zet mogelijk. ` + after(prev, c) : after(prev, c);
+  save(); render();
+};
+async function play(m, remote) {
+  const g = gen, c = current(S), prev = S, next = apply(S, m);
+  busy = true; S = next; if (room && !remote) push({ k: 'move', m }); save(); render();
+  const moved = m.t === 'two' ? [m.a, m.b] : [m.p];
+  if (m.t === 'go') for (let p = prev.pawns[c][m.p].p + 1; p <= S.pawns[c][m.p].p; p++) {
+    put(c, m.p, p); tone(500 + (p%8)*40, 0, .04); await wait(130); if (g !== gen) return;
+  }
+  const hit = [];
+  S.players.forEach(o => S.pawns[o].forEach((w,i) => { if (w.p === BASE && prev.pawns[o][i].p !== BASE) hit.push(o+i); }));
+  if (hit.length) { sndHit(); hit.forEach(k => pawns[k].classList.add('hit')); }
+  layout(); await wait(hit.length ? 750 : 200); if (g !== gen) return;
+  hit.forEach(k => pawns[k].classList.remove('hit'));
+  busy = false;
+  const earned = hit.length > 0 || (m.t === 'go' && S.pawns[c][moved[0]].p === BOARD.goal);
+  message = (earned && !S.bonuses.length && !S.winner ? 'De bonus kan niet gebruikt worden en vervalt. ' : '') + after(prev, c);
+  message = (hit.length ? 'Geslagen! ' : '') + message;
+  if (S.penalty) {
+    fault = { prev, move: m, c };
+    message = `${nm(c)} liet een slag liggen. Geef de telefoon aan ${nm(current(S))}.`;
+    $('why').textContent = `${nm(c)} kon iemand terugsturen en deed dat niet. De pionnen op de route gaan terug.`;
+    $('alarm').hidden = false; sndHit();
+  }
+  save(); render();
+  if (S.winner) celebrate();
+}
+async function slowMove(c, m, prev) {           // laat een zet stap voor stap zien
+  const g = gen;
+  view = prev; layout();
+  const list = pawnsFor(m, prev, c).slice(0, m.t === 'two' ? 2 : 1);
+  list.forEach(i => pawns[c+i].classList.add('mark'));
+  await wait(900);
+  for (const i of list) {
+    const from = prev.pawns[c][i].p, to = m.t === 'go' ? from + m.s : 0;
+    for (let q = from === BASE ? 0 : from + 1; q <= to; q++) { if (g !== gen) return; put(c, i, q); tone(400 + (q%8)*30, 0, .08); await wait(450); }
+  }
+  await wait(1100);
+  list.forEach(i => pawns[c+i].classList.remove('mark'));
+}
+async function replay() {
+  if (!fault || busy) return;
+  const g = gen, { prev, move, c } = fault;
+  busy = true; $('alarm').hidden = true; $('rep').hidden = false; render();
+  $('rep').textContent = `Dit deed ${nm(c)}:`;
+  await slowMove(c, move, prev); if (g !== gen) return;
+  const best = legalMoves(prev).find(x => captures(prev, x));
+  $('rep').textContent = 'Zo had je kunnen terugsturen:';
+  await slowMove(c, best, prev); if (g !== gen) return;
+  view = null; layout(); busy = false; $('rep').hidden = true; $('alarm').hidden = false; render();
+}
+$('again2').onclick = replay;
+function celebrate() {
+  sndWin(); const c = S.winner;
+  $('win').innerHTML = `<div style="font-size:80px">${info[c].face} 🏆</div><h2 style="color:var(--${c})">${esc(nm(c))} wint!</h2><p>Kleur: ${NAMES[c]}</p><button class="big" id="again">Nieuw spel</button>`;
+  $('win').hidden = false; $('again').onclick = setup;
+  for (let i = 0; i < 70; i++) { const e = document.createElement('div'); e.className = 'conf';
+    e.style.cssText = `left:${Math.random()*100}vw;background:var(--${ORDER[i%4]});animation-delay:${-Math.random()*2.6}s`; document.body.append(e); }
+}
+function open() {
+  gen++; busy = false; $('setup').hidden = true; $('game').hidden = false;
+  drawBoard(); makePawns(); layout(); save(); render();
+}
+// Online spelen via een openbare MQTT-server (geen account, geen garantie).
+// Actief in de Android-app en op de iPhone-pagina (GitHub Pages).
+const BROKER = window.PARTSHI_BROKER || (location.hostname === 'partshi.local' || location.hostname.endsWith('.github.io') ? 'wss://broker.hivemq.com:8884/mqtt' : '');
+const PREFIX = 'partshi-original-rules/v1/';
+const NET_KEY = 'partshi-online';
+const realTimeout = window.setTimeout.bind(window);
+const sleep = ms => new Promise(r => realTimeout(r, ms));
+const FREE = ['GEEL', 'ROOD', 'BLAUW', 'GROEN'];
+let room = null;                 // { code, color, uid, host, seq, pending, data, inbox, net }
+let oface = 0;
+
+// ---- kleine MQTT 3.1.1 client ----
+function mqtt(topics, onMessage, onStatus) {
+  const enc = new TextEncoder(), dec = new TextDecoder(), waiting = new Map();
+  let ws, buf = new Uint8Array(0), pid = 0, ready = false, closed = false, ping;
+  const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const send = (head, body) => {
+    const len = []; let n = body.length;
+    do { let d = n % 128; n = Math.floor(n / 128); len.push(n ? d | 128 : d); } while (n);
+    ws.send(new Uint8Array([head, ...len, ...body]));
+  };
+  function packet(head, b) {
+    const type = head >> 4;
+    if (type === 2) {                                  // verbonden: abonneren
+      ready = true; pid = pid % 65535 + 1;
+      send(0x82, [pid >> 8, pid & 255, ...topics.flatMap(t => [...str(t), 1])]);
+      onStatus(true);
+    } else if (type === 4) {                           // ontvangst bevestigd
+      const id = b[0] << 8 | b[1]; waiting.get(id)?.(true); waiting.delete(id);
+    } else if (type === 3) {
+      const tl = b[0] << 8 | b[1]; let at = 2 + tl;
+      if (head & 6) { send(0x40, [b[at], b[at + 1]]); at += 2; }
+      onMessage(dec.decode(b.slice(2, 2 + tl)), dec.decode(b.slice(at)));
+    }
+  }
+  function connect() {
+    ws = new WebSocket(BROKER, 'mqtt'); ws.binaryType = 'arraybuffer'; buf = new Uint8Array(0);
+    ws.onopen = () => send(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str('pt' + Math.random().toString(36).slice(2, 14))]);
+    ws.onmessage = e => {
+      buf = new Uint8Array([...buf, ...new Uint8Array(e.data)]);
+      for (;;) {
+        let n = 0, mul = 1, i = 1;
+        for (;;) { if (i >= buf.length) return; n += (buf[i] & 127) * mul; mul *= 128; if (!(buf[i++] & 128)) break; }
+        if (buf.length < i + n) return;
+        const head = buf[0], body = buf.slice(i, i + n); buf = buf.slice(i + n); packet(head, body);
+      }
+    };
+    ws.onclose = () => {
+      ready = false; clearInterval(ping); waiting.forEach(f => f(false)); waiting.clear();
+      if (!closed) { onStatus(false); realTimeout(connect, 1500); }
+    };
+    ping = setInterval(() => ready && send(0xC0, []), 20000);
+  }
+  connect();
+  return {
+    publish(topic, text, retain) {                     // true zodra de server bevestigt
+      if (!ready) return Promise.resolve(false);
+      pid = pid % 65535 + 1; const id = pid;
+      return new Promise(res => {
+        waiting.set(id, res); realTimeout(() => { waiting.delete(id); res(false); }, 5000);
+        send(retain ? 0x33 : 0x32, [...str(topic), id >> 8, id & 255, ...enc.encode(text)]);
+      });
+    },
+    close() { closed = true; clearInterval(ping); ws.close(); }
+  };
+}
+
+// ---- berichten van buiten eerst controleren: de server is openbaar ----
+const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+function clean(text) {
+  try {
+    const d = JSON.parse(text), seats = {};
+    for (const c of FREE) { const s = d.seats[c]; if (s) seats[c] = { name: String(s.name).slice(0, 14), face: FACES.includes(s.face) ? s.face : FACES[0], uid: String(s.uid) }; }
+    const out = { seats, host: String(d.host), seq: int(d.seq, 0, 1e9) ? d.seq : 0 };
+    if (d.state) {
+      const s = JSON.parse(d.state);
+      const ok = s.players.length >= 2 && s.players.every(c => seats[c] && s.pawns[c].length === 4 && s.pawns[c].every(p => int(p.p, -1, BOARD.goal)))
+        && int(s.turn, 0, s.players.length - 1) && (s.die === null || int(s.die, 1, 6)) && s.bonuses.every(b => b === 10 || b === 20)
+        && (s.winner === null || s.players.includes(s.winner));
+      if (!ok) return null;
+      out.state = d.state; out.shown = int(d.shown, 1, 6) ? d.shown : 1;
+      if (d.ev?.k === 'roll' && int(d.ev.n, 1, 6)) out.ev = d.ev;
+      if (d.ev?.k === 'move') out.ev = d.ev;
+    }
+    return out;
+  } catch { return null; }
+}
+
+// ---- kamers ----
+const netText = t => { $('net').textContent = t; $('net').hidden = !t; };
+const netSave = () => { try { localStorage.setItem(NET_KEY, JSON.stringify({ code: room.code, color: room.color, uid: room.uid, host: room.host })); } catch {} };
+const netLoad = () => { try { return JSON.parse(localStorage.getItem(NET_KEY)); } catch { return null; } };
+const netForget = () => { try { localStorage.removeItem(NET_KEY); } catch {} };
+const newId = () => Math.random().toString(36).slice(2);
+const me = () => ({ name: $('oname').value.trim().slice(0, 14) || 'Speler', face: FACES[oface], uid: newId() });
+const topic = (r, kind) => PREFIX + r.code + '/' + kind;
+const publishRoom = (r, data) => r.net.publish(topic(r, 'room'), data ? JSON.stringify(data) : '', true);
+
+function open_(code, color, uid, host) {
+  const r = { code, color, uid, host, seq: -1, pending: null, data: null, inbox: [], requests: [], gone: false, online: false };
+  const kinds = [topic(r, 'room'), ...(host ? [topic(r, 'req')] : [])];
+  r.net = mqtt(kinds, (t, text) => {
+    if (t.endsWith('/req')) { try { r.requests.push(JSON.parse(text)); } catch {} return; }
+    if (!text) { r.gone = true; return; }
+    const d = clean(text); if (d) r.inbox.push(d);
+  }, up => { r.online = up; if (room === r) netText(up ? '' : 'Geen verbinding, ik probeer het opnieuw…'); });
+  return r;
+}
+async function until(test, ms) { for (let t = 0; t < ms; t += 100) { if (test()) return true; await sleep(100); } return false; }
+
+async function createRoom() {
+  const who = me(), abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const code = Array.from({ length: 6 }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
+  netText('Verbinden…');
+  const r = open_(code, 'GEEL', who.uid, true);
+  if (!await until(() => r.online, 8000)) { r.net.close(); return netText('De server is niet bereikbaar.'); }
+  r.data = { seats: { GEEL: who }, host: who.uid, seq: 0 };
+  room = r; netSave(); netText(''); lobby(r.data); pump(r);
+  await publishRoom(r, r.data);
+}
+async function joinRoom() {
+  const code = $('code').value.trim().toUpperCase(), who = me();
+  if (!/^[A-Z2-9]{6}$/.test(code)) return netText('Vul de kamercode van 6 tekens in.');
+  netText('Verbinden…');
+  const r = open_(code, null, who.uid, false), fail = t => { r.net.close(); netText(t); };
+  if (!await until(() => r.inbox.length, 8000)) return fail('Deze kamer is niet gevonden.');
+  const d = r.inbox.at(-1);
+  if (d.state) return fail('Dit spel is al begonnen.');
+  if (FREE.every(c => d.seats[c])) return fail('Deze kamer is vol.');
+  await r.net.publish(topic(r, 'req'), JSON.stringify({ join: who }), false);
+  const seat = () => { for (const x of r.inbox) for (const c of FREE) if (x.seats[c]?.uid === who.uid) return c; };
+  if (!await until(seat, 8000)) return fail('De maker van de kamer reageert niet.');
+  r.color = seat(); room = r; netSave(); netText(''); pump(r);
+}
+function rejoin() {
+  const o = netLoad(); if (!o) return;
+  const r = open_(o.code, o.color, o.uid, o.host);
+  room = r; netText('Verbinden…'); pump(r);
+  realTimeout(() => { if (room === r && !r.data) { netText('De kamer is niet meer gevonden.'); leave(); } }, 10000);
+}
+function lobby(d) {
+  const list = ORDER.filter(c => d.seats[c]);
+  $('setup').hidden = true; $('game').hidden = true; $('lobby').hidden = false;
+  $('roomcode').textContent = room.code;
+  $('seats').innerHTML = list.map(c => `<p style="color:var(--${c})">${d.seats[c].face} <b>${esc(d.seats[c].name)}</b> (${NAMES[c]})${c === room.color ? ' · jij' : ''}</p>`).join('');
+  $('go').hidden = !room.host;
+  $('go').disabled = list.length < 2;
+  $('go').textContent = list.length < 2 ? 'Wachten op spelers' : 'Start het spel';
+  $('wait').hidden = room.host;
+}
+// alleen de maker beheert de plekken
+async function handleRequest(r, q) {
+  if (!r.data || r.data.state) return;
+  const seats = { ...r.data.seats };
+  if (q.join) { const c = FREE.find(x => !seats[x]); if (!c) return; seats[c] = q.join; }
+  if (q.leave) for (const c of FREE) if (seats[c]?.uid === q.leave) delete seats[c];
+  const data = clean(JSON.stringify({ ...r.data, seats }));
+  if (!data) return;
+  r.data = data; lobby(data); await publishRoom(r, data);
+}
+async function startRoom() {
+  const r = room, players = ORDER.filter(c => r.data.seats[c]);
+  if (players.length < 2) return;
+  const data = { ...r.data, state: JSON.stringify(newGame(players)), seq: 1 };
+  if (await publishRoom(r, data)) r.inbox.push(clean(JSON.stringify(data)));
+}
+async function quitLobby() {
+  const r = room; if (!r) return leave();
+  if (r.host) await publishRoom(r, null);
+  else await r.net.publish(topic(r, 'req'), JSON.stringify({ leave: r.uid }), false);
+  netForget(); leave();
+}
+function leave() { room = null; $('lobby').hidden = true; setup(); }
+
+// eigen worp of zet versturen; blijft proberen tot het gelukt is
+async function push(ev) {
+  const r = room; if (!r) return;
+  r.seq++;
+  const data = { ...r.data, state: JSON.stringify(S), seq: r.seq, ev, shown };
+  r.data = data; r.pending = data;
+  while (room === r && r.pending === data) {
+    if (await publishRoom(r, data)) { r.pending = null; if (!busy) render(); }
+    else { netText('Geen verbinding, ik probeer het opnieuw…'); await sleep(1500); }
+  }
+}
+async function receive(d) {
+  if (d.seq < room.seq) return;
+  if (!d.state && room.host && room.data) return lobby(room.data);   // eigen oude berichten negeren
+  room.data = d;
+  if (!d.state) return lobby(d);
+  if (d.seq === room.seq) return;
+  const next = JSON.parse(d.state), first = $('game').hidden, gap = d.seq !== room.seq + 1;
+  room.seq = d.seq;
+  if (first || gap || !d.ev) {                 // beginnen of opnieuw verbinden
+    info = {}; next.players.forEach(c => info[c] = { name: d.seats[c].name, face: d.seats[c].face });
+    S = next; shown = d.shown || 1; $('lobby').hidden = true; netText(''); open();
+    if (S.winner) celebrate();
+  } else if (d.ev.k === 'move') {
+    try { await play(d.ev.m, true); } catch { S = next; busy = false; layout(); render(); }
+  } else {
+    const g = gen, c = current(S);
+    busy = true; render(); sndRoll(); $('die').classList.add('roll'); await wait(500); $('die').classList.remove('roll');
+    if (g !== gen) return;
+    shown = d.ev.n; die(shown);
+    if (next.die === null && current(next) !== c) await wait(1100);
+    if (g !== gen) return;
+    S = next; busy = false; render();
+  }
+}
+// verwerkt ontvangen berichten een voor een
+async function pump(r) {
+  while (room === r) {
+    if (r.gone) { netText('De kamer is gesloten.'); netForget(); leave(); break; }
+    if (!busy && !r.pending) {
+      if (r.requests.length) await handleRequest(r, r.requests.shift());
+      else if (r.inbox.length) await receive(r.inbox.shift());
+    }
+    await sleep(100);
+  }
+  r.net.close();
+}
+if (BROKER) {
+  $('online').hidden = false;
+  $('oface').onclick = () => { oface = (oface + 1) % FACES.length; $('oface').textContent = FACES[oface]; };
+  $('make').onclick = createRoom; $('join').onclick = joinRoom; $('go').onclick = startRoom;
+  $('quit').onclick = quitLobby; $('back').onclick = rejoin;
+  $('back').hidden = !netLoad();
+}
+
+setup();
+</script>
